@@ -12,4 +12,6 @@ COPY --from=builder /main /main
 
 EXPOSE 4444
 
+HEALTHCHECK --interval=10s --timeout=2s --retries=3 CMD ["/main", "healthcheck"]
+
 CMD ["/main"]
