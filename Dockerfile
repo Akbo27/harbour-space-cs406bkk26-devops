@@ -1,11 +1,15 @@
-FROM golang:1.27.3
+FROM golang:1.27.3 AS builder
 
 WORKDIR /app
 
 COPY . .
 
-RUN go build -o main .
+RUN CGO_ENABLED=0 GOOS=linux go build -o /main .
+
+FROM scratch
+
+COPY --from=builder /main /main
 
 EXPOSE 4444
 
-CMD ["./main"]
+CMD ["/main"]
