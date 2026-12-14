@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Pod
+
+metadata:
+  name: myapp
+  labels:
+    app: myapp
+
+spec:
+  containers:
+    - name: myapp
+      image: ttl.sh/YOUR-IMAGE-NAME:YOUR-TAG
+      imagePullPolicy: Always
+
+      ports:
+        - containerPort: 4444
+
+      livenessProbe:
+        httpGet:
+          path: /
+          port: 4444
+        initialDelaySeconds: 10
+        periodSeconds: 10
+
+      readinessProbe:
+        httpGet:
+          path: /
+          port: 4444
+        initialDelaySeconds: 5
+        periodSeconds: 5
