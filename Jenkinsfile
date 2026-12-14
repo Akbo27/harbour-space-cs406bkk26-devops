@@ -32,9 +32,7 @@ pipeline {
 
         stage('Push Image') {
             steps {
-                sh '''
-                    docker push ${IMAGE_NAME}
-                '''
+                sh 'docker push ${IMAGE_NAME}'
             }
         }
 
@@ -45,6 +43,17 @@ pipeline {
                     serverUrl: 'https://kubernetes:6443'
                 ]) {
                     sh 'kubectl apply -f k8s/pod.yaml'
+                }
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+                withKubeConfig([
+                    credentialsId: 'kubernetes-token',
+                    serverUrl: 'https://kubernetes:6443'
+                ]) {
+                    sh 'kubectl get pod myapp'
                 }
             }
         }
