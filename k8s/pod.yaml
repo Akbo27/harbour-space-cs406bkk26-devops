@@ -9,7 +9,7 @@ metadata:
 spec:
   containers:
     - name: myapp
-      image: ttl.sh/YOUR-IMAGE-NAME:YOUR-TAG
+      image: ttl.sh/cs406-app-akbo-20261214:1h
       imagePullPolicy: Always
 
       ports:

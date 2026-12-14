@@ -10,6 +10,10 @@ pipeline {
         pollSCM('H/5 * * * *')
     }
 
+    environment {
+        IMAGE_NAME = 'ttl.sh/cs406-app-akbo-20261214:1h'
+    }
+
     stages {
         stage('Test') {
             steps {
@@ -19,44 +23,28 @@ pipeline {
 
         stage('Build Image') {
             steps {
-                sh 'docker build -t docker.io/ak27bo/cs406-app:${BUILD_NUMBER} .'
+                sh '''
+                    docker build -t cs406-app:${BUILD_NUMBER} .
+                    docker tag cs406-app:${BUILD_NUMBER} ${IMAGE_NAME}
+                '''
             }
         }
 
         stage('Push Image') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub',
-                    usernameVariable: 'HUB_USER',
-                    passwordVariable: 'HUB_TOKEN'
-                )]) {
-                    sh '''
-                        set +x
-                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
-                        docker push "docker.io/ak27bo/cs406-app:${BUILD_NUMBER}"
-                        docker logout
-                    '''
-                }
+                sh '''
+                    docker push ${IMAGE_NAME}
+                '''
             }
         }
 
-        stage('Deploy') {
+        stage('Deploy to Kubernetes') {
             steps {
-                withCredentials([sshUserPrivateKey(
-                    credentialsId: 'target-ssh',
-                    keyFileVariable: 'SSH_KEY',
-                    usernameVariable: 'SSH_USER'
-                )]) {
-                    sh '''
-                        ssh -o BatchMode=yes \
-                            -o StrictHostKeyChecking=yes \
-                            -o IdentitiesOnly=yes \
-                            -i "$SSH_KEY" \
-                            "$SSH_USER@docker" \
-                            "docker pull docker.io/ak27bo/cs406-app:${BUILD_NUMBER} &&
-                            (docker rm -f cs406-app >/dev/null 2>&1 || true) &&
-                            docker run -d --name cs406-app -p 4444:4444 docker.io/ak27bo/cs406-app:${BUILD_NUMBER}"
-                    '''
+                withKubeConfig([
+                    credentialsId: 'kubernetes-token',
+                    serverUrl: 'https://kubernetes:6443'
+                ]) {
+                    sh 'kubectl apply -f k8s/pod.yaml'
                 }
             }
         }
