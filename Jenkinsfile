@@ -15,6 +15,12 @@ pipeline {
     }
 
     stages {
+        stage('Check Jenkins Public IP') {
+            steps {
+                sh 'curl -s https://api.ipify.org'
+            }
+        }
+
         stage('Test EC2 SSH Connection') {
             steps {
                 withCredentials([
