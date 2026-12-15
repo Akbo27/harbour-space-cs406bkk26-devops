@@ -15,6 +15,26 @@ pipeline {
     }
 
     stages {
+        stage('Test EC2 SSH Connection') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'aws-ec2-ssh',
+                        keyFileVariable: 'SSH_KEY',
+                        usernameVariable: 'SSH_USER'
+                    )
+                ]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" \
+                            -o BatchMode=yes \
+                            -o StrictHostKeyChecking=no \
+                            "$SSH_USER@3.107.38.226" \
+                            'hostname'
+                    '''
+                }
+            }
+        }
+
         stage('Test') {
             steps {
                 sh 'go test ./...'
