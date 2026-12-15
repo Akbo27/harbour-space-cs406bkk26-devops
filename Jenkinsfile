@@ -10,18 +10,22 @@ pipeline {
         pollSCM('H/5 * * * *')
     }
 
-    environment {
-        IMAGE_NAME = 'ttl.sh/cs406-app-akbo-20261214:1h'
-    }
-
     stages {
-        stage('Check Jenkins Public IP') {
+        stage('Test') {
             steps {
-                sh 'curl -s https://api.ipify.org'
+                sh 'go test ./...'
             }
         }
 
-        stage('Test EC2 SSH Connection') {
+        stage('Build Linux Binary') {
+            steps {
+                sh '''
+                    GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o main main.go
+                '''
+            }
+        }
+
+        stage('Deploy to EC2') {
             steps {
                 withCredentials([
                     sshUserPrivateKey(
@@ -31,56 +35,29 @@ pipeline {
                     )
                 ]) {
                     sh '''
+                        scp -i "$SSH_KEY" \
+                            -o BatchMode=yes \
+                            -o StrictHostKeyChecking=no \
+                            main "$SSH_USER@3.107.38.226:/opt/myapp/main.new"
+
                         ssh -i "$SSH_KEY" \
                             -o BatchMode=yes \
                             -o StrictHostKeyChecking=no \
                             "$SSH_USER@3.107.38.226" \
-                            'hostname'
+                            'mv /opt/myapp/main.new /opt/myapp/main &&
+                             chmod +x /opt/myapp/main &&
+                             sudo systemctl restart myapp &&
+                             sudo systemctl is-active myapp'
                     '''
-                }
-            }
-        }
-
-        stage('Test') {
-            steps {
-                sh 'go test ./...'
-            }
-        }
-
-        stage('Build Image') {
-            steps {
-                sh '''
-                    docker build -t cs406-app:${BUILD_NUMBER} .
-                    docker tag cs406-app:${BUILD_NUMBER} ${IMAGE_NAME}
-                '''
-            }
-        }
-
-        stage('Push Image') {
-            steps {
-                sh 'docker push ${IMAGE_NAME}'
-            }
-        }
-
-        stage('Deploy to Kubernetes') {
-            steps {
-                withKubeConfig([
-                    credentialsId: 'kubernetes-token',
-                    serverUrl: 'https://kubernetes:6443'
-                ]) {
-                    sh 'kubectl apply -f k8s/pod.yaml'
                 }
             }
         }
 
         stage('Verify Deployment') {
             steps {
-                withKubeConfig([
-                    credentialsId: 'kubernetes-token',
-                    serverUrl: 'https://kubernetes:6443'
-                ]) {
-                    sh 'kubectl get pod myapp'
-                }
+                sh '''
+                    curl --fail --show-error http://3.107.38.226:4444
+                '''
             }
         }
     }
